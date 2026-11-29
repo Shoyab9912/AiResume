@@ -3,6 +3,10 @@ import { authApi } from "../api/auth";
 import { getCookie } from "../api/axiosClient";
 import axios from "axios";
 
+const clearCsrfCookie = () => {
+  document.cookie = "csrf_token=; Max-Age=0; path=/;";
+};
+
 export const useAuth = () => {
   const queryClient = useQueryClient();
   const hasSessionCookie = Boolean(getCookie("csrf_token"));
@@ -14,6 +18,7 @@ export const useAuth = () => {
         return await authApi.getMe();
       } catch (error) {
         if (axios.isAxiosError(error) && error.response?.status === 401) {
+          clearCsrfCookie();
           return null;
         }
         throw error;
@@ -31,7 +36,7 @@ export const useAuth = () => {
     } catch (error) {
       console.error(error);
     } finally {
-      document.cookie = "csrf_token=; Max-Age=0; path=/;";
+      clearCsrfCookie();
       queryClient.clear();
       window.location.href = "/login";
     }
@@ -39,8 +44,8 @@ export const useAuth = () => {
 
   return {
     user,
-    loading: hasSessionCookie ? loading : false,
-    isAuth: !!user,
+    loading,
+    isAuth: Boolean(user),
     logout,
   };
 };
