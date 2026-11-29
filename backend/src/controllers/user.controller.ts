@@ -21,10 +21,9 @@ import { generateHash } from "../utils/generateHash.js";
 
 export async function checkOtpLock(email: string): Promise<void> {
   const attemptsKey = getOtpAttemptKey(email);
-
   const attempts = Number((await redis.get(attemptsKey)) ?? 0);
 
-  if (attempts >= 5) {
+  if (attempts >= MAX_OTP_ATTEMPTS) {
     throw new BadRequestError(
       "Too many incorrect attempts. Please try again after 15 minutes.",
     );
@@ -47,21 +46,9 @@ const registerUser = asyncHandler(async (req, res) => {
     existingUser.name = name;
     existingUser.password = password;
     await existingUser.save();
-
-    await createAndSendOtp(email);
-
-    return res
-      .status(201)
-      .json(
-        new ApiResponse(
-          201,
-          "Registered. Check your email for a verification code",
-          { email: existingUser.email },
-        ),
-      );
+  } else {
+    await User.create({ name, email, password });
   }
-
-  const user = await User.create({ name, email, password });
 
   await createAndSendOtp(email);
 
@@ -71,7 +58,7 @@ const registerUser = asyncHandler(async (req, res) => {
       new ApiResponse(
         201,
         "Registered. Check your email for a verification code",
-        { email: user.email },
+        { email },
       ),
     );
 });
@@ -83,29 +70,37 @@ const verifyOtp = asyncHandler(async (req, res) => {
   const otpKey = `otp:${email}`;
   const attemptsKey = getOtpAttemptKey(email);
 
-  const currentAttempts = Number((await redis.get(attemptsKey)) ?? 0);
+  const [currentAttemptsRaw, storedHash, user] = await Promise.all([
+    redis.get(attemptsKey),
+    redis.get(otpKey),
+    User.findOne({ email }),
+  ]);
 
+  const currentAttempts = Number(currentAttemptsRaw ?? 0);
   if (currentAttempts >= MAX_OTP_ATTEMPTS) {
     throw new BadRequestError(
       "Too many incorrect attempts. Please try again after 15 minutes.",
     );
   }
 
-  const [user, storedHash] = await Promise.all([
-    User.findOne({ email }),
-    redis.get(otpKey),
-  ]);
+  if (!user) {
+    throw new BadRequestError("Invalid or expired verification code");
+  }
 
-  if (!user || user.isVerified || !storedHash) {
+  if (user.isVerified) {
+    throw new BadRequestError("Account is already verified");
+  }
+
+  if (!storedHash) {
     throw new BadRequestError("Invalid or expired verification code");
   }
 
   const submittedHash = hashOtp(otp);
-
   const storedBuf = Buffer.from(storedHash, "hex");
   const submittedBuf = Buffer.from(submittedHash, "hex");
 
   const isValid =
+    storedBuf.length > 0 &&
     storedBuf.length === submittedBuf.length &&
     crypto.timingSafeEqual(storedBuf, submittedBuf);
 
@@ -125,16 +120,13 @@ const verifyOtp = asyncHandler(async (req, res) => {
 
   user.isVerified = true;
   user.refreshToken = generateHash(refreshToken);
-
   await user.save({ validateBeforeSave: false });
 
   await redis.unlink(otpKey, attemptsKey);
 
   const verifiedUser = await User.findById(user._id);
 
-  return res
-    .status(200)
-    .json(new ApiResponse(200, "Email verified successfully", verifiedUser));
+  return res.status(200).json(new ApiResponse(200, "Email verified successfully", verifiedUser));
 });
 
 const resendOtp = asyncHandler(async (req, res) => {
@@ -170,7 +162,6 @@ const loginUser = asyncHandler(async (req, res) => {
   }
 
   const isPasswordCorrect = await user.comparePassword(password);
-
   if (!isPasswordCorrect) {
     throw new UnauthorizedError("Invalid email or password");
   }
@@ -180,16 +171,15 @@ const loginUser = asyncHandler(async (req, res) => {
   }
 
   const { refreshToken } = setAuthCookies(res, user._id.toString(), user.email);
-
-  const loggedUser = await User.findByIdAndUpdate(
+const loggedUser = await User.findByIdAndUpdate(
     user._id,
     {
       $set: {
         refreshToken: generateHash(refreshToken),
       },
     },
-    { returnDocument: "after" },
-  );
+    { returnDocument:"after" },
+  ).select("-password -refreshToken");
 
   return res
     .status(200)
@@ -197,9 +187,9 @@ const loginUser = asyncHandler(async (req, res) => {
 });
 
 const logoutUser = asyncHandler(async (req: AuthenticatedRequest, res) => {
-  if (req.user) {
+  if (req.user?._id) {
     await User.findByIdAndUpdate(req.user._id, {
-      $unset: { refreshToken: "" },
+      $unset: { refreshToken: 1 },
     });
   }
 
@@ -209,11 +199,13 @@ const logoutUser = asyncHandler(async (req: AuthenticatedRequest, res) => {
 });
 
 const getMe = asyncHandler(async (req: AuthenticatedRequest, res) => {
-  const user = req.user;
+  if (!req.user) {
+    throw new UnauthorizedError("User session is invalid or expired");
+  }
 
   return res
     .status(200)
-    .json(new ApiResponse(200, "User fetched successfully", user));
+    .json(new ApiResponse(200, "User fetched successfully", req.user));
 });
 
 export { registerUser, verifyOtp, resendOtp, loginUser, logoutUser, getMe };
