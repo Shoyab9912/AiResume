@@ -55,7 +55,7 @@ const InterviewPrep = () => {
 
   const [round, setRound] = useState<"technical" | "hr">("technical");
   const [openId, setOpenId] = useState<number | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExtracting, setIsExtracting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const { interviewMutation } = useAiMutations();
@@ -66,7 +66,7 @@ const InterviewPrep = () => {
     AI_QUERY_KEYS.interviewQuestions,
   );
 
-  const isBusy = isSubmitting || isPending;
+  const isBusy = isExtracting || isPending;
 
   const {
     register,
@@ -95,7 +95,6 @@ const InterviewPrep = () => {
   function onManualSubmit(values: InterviewFormValues) {
     if (isBusy) return;
     setError("");
-    setIsSubmitting(true);
     clearResult();
 
     const payload: GenerateInterviewPayload = {
@@ -110,7 +109,6 @@ const InterviewPrep = () => {
         setOpenId(data.questions[0]?.id ?? null);
       },
       onError: (err) => setError(extractErrorMessage(err)),
-      onSettled: () => setIsSubmitting(false),
     });
   }
 
@@ -119,16 +117,18 @@ const InterviewPrep = () => {
     if (isBusy) return;
 
     setError("");
-    setIsSubmitting(true);
-    clearResult();
 
     if (!file) {
-      setIsSubmitting(false);
       return setError("Please upload your resume PDF.");
     }
 
+    setIsExtracting(true);
+
     try {
       const resumeText = await extractPdfText(file);
+      clearResult();
+      setIsExtracting(false);
+
       const payload: GenerateInterviewPayload = {
         mode: "resume",
         round,
@@ -140,10 +140,9 @@ const InterviewPrep = () => {
           setOpenId(data.questions[0]?.id ?? null);
         },
         onError: (err) => setError(extractErrorMessage(err)),
-        onSettled: () => setIsSubmitting(false),
       });
     } catch (err) {
-      setIsSubmitting(false);
+      setIsExtracting(false);
       setError(extractErrorMessage(err));
     }
   }
