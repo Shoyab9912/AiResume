@@ -1,4 +1,3 @@
-
 @import "tailwindcss";
 
 @layer base {
@@ -8,7 +7,7 @@
 
   body {
     font-family: "Space Grotesk", sans-serif;
-    @apply bg-[#050505] text-[#ededed] antialiased;
+    @apply bg-[#060709] text-[#ededed] antialiased;
   }
 
   h1,
@@ -25,45 +24,44 @@
 
 @layer components {
   .bg-page {
-    @apply min-h-screen bg-[#050505] relative z-0;
+    @apply min-h-screen bg-[#060709] relative z-0;
 
     background-image:
-      linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
 
     background-size: 40px 40px;
   }
 
   .glass-card {
-    @apply bg-[#0c0c0c] border-2 border-[#1a1a1a] rounded-none;
-    box-shadow: 8px 8px 0px #111111;
+    @apply bg-[#0c0e12] border-2 border-[#1c2029] rounded-none;
+    box-shadow: 8px 8px 0px #040507;
   }
-
-  .btn-primary {
-    @apply bg-[#00e5ff] text-black font-bold cursor-pointer rounded-none
+.btn-primary {
+    @apply bg-[#00f0ff] text-black font-bold cursor-pointer rounded-none
       hover:-translate-y-1 hover:translate-x-1
       active:translate-y-0 active:translate-x-0
-      transition-transform duration-200 border-2 border-transparent
-      hover:border-[#00e5ff] hover:bg-[#050505] hover:text-[#00e5ff];
+      transition-transform duration-150 border-2 border-[#00f0ff]
+      hover:bg-[#060709] hover:text-[#00f0ff];
 
-    box-shadow: -4px 4px 0px rgba(0, 229, 255, 0.15);
+    box-shadow: -4px 4px 0px rgba(0, 240, 255, 0.25);
   }
 
   .btn-google {
     @apply flex items-center justify-center gap-3 w-full px-6 py-3.5
-      bg-transparent hover:bg-[#111] active:bg-[#0a0a0a]
-      border-2 border-[#333] hover:border-[#666]
+      bg-transparent hover:bg-[#12151c] active:bg-[#090b0e]
+      border-2 border-[#2b313d] hover:border-[#4d576b]
       rounded-none text-white font-mono text-[13px] uppercase tracking-widest
-      transition-all duration-200 cursor-pointer select-none;
+      transition-all duration-150 cursor-pointer select-none;
   }
 
   .text-gradient {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(90deg, #00e5ff 0%, #0055ff 100%);
+    background-image: linear-gradient(90deg, #00f0ff 0%, #0066ff 100%);
   }
 
   .divider-subtle {
-    @apply border-t-2 border-dashed border-[#1a1a1a] w-full;
+    @apply border-t-2 border-dashed border-[#1c2029] w-full;
   }
 
   .orb {
@@ -71,20 +69,19 @@
   }
 
   .feature-pill {
-    @apply flex items-center gap-2 text-xs font-mono text-[#00e5ff]
-      bg-[#00e5ff]/10 border-2 border-[#00e5ff]/30
+    @apply flex items-center gap-2 text-xs font-mono text-[#00f0ff]
+      bg-[#00f0ff]/10 border-2 border-[#00f0ff]/30
       rounded-none px-3 py-1 uppercase tracking-wider;
   }
 
   .input-field {
-    @apply w-full bg-[#050505] border-2 border-[#1a1a1a]
+    @apply w-full bg-[#060709] border-2 border-[#1c2029]
       rounded-none px-4 py-3 text-sm text-white
       placeholder:text-zinc-600 outline-none
-      focus:border-[#00e5ff] focus:bg-[#0a0a0a]
+      focus:border-[#00f0ff] focus:bg-[#0c0e12]
       transition-colors duration-150;
   }
 }
-
 
 @keyframes fadeIn {
   0% {
