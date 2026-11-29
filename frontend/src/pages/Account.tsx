@@ -12,12 +12,11 @@ const Account = () => {
   return (
     <div className="bg-page flex items-start justify-center px-4 pt-28 pb-12">
       <div className="w-full max-w-xl flex flex-col gap-5">
-        
         {/* User Profile Card */}
         <div className="glass-card p-6 flex items-center gap-4">
           <img
             src="/user.png"
-            alt="xyz"
+            alt={user?.name ?? "User avatar"}
             className="w-16 h-16 rounded-2xl object-cover ring-2 ring-white/10"
           />
 
@@ -85,20 +84,19 @@ const Account = () => {
             <div className="flex justify-between text-sm">
               <span className="text-white/50">Free requests used</span>
               <span className="text-white/70 font-medium">
-                {cappedUsed}/3 {/* Safely capped at 3 */}
+                {cappedUsed}/3
               </span>
             </div>
-            
+
             <div className="w-full h-1.5 bg-white/8 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-500"
                 style={{
-                  width: `${(cappedUsed / 3) * 100}%`, // Safely caps at 100% width
+                  width: `${(cappedUsed / 3) * 100}%`,
                 }}
               />
             </div>
-            
-            {/* Moved this OUTSIDE the overflow-hidden div so it's actually visible! */}
+
             {freeLeft === 0 && (
               <p className="text-xs text-amber-400/80 mt-1">
                 You have used all free requests. Upgrade to continue.
