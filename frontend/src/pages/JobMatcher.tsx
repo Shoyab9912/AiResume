@@ -20,8 +20,8 @@ import { scoreColor } from "../utils/ui";
 import { Dropzone } from "../components/ui/Dropzone";
 import { ErrorAlert } from "../components/ui/Feedback";
 import { JobMatchSkeleton } from "../components/ui/JobMatchSkeleton";
-import { Input } from "../components/ui/Input";       // Custom Input component
-import { Textarea } from "../components/ui/Textarea"; // Custom Textarea component
+import { Input } from "../components/ui/Input";
+import { Textarea } from "../components/ui/Textarea";
 import type { JobMatchResponse, JobMatchPayload } from "../types";
 
 const jobMatcherFormSchema = z.object({
@@ -49,7 +49,7 @@ const JobMatcherPage = () => {
     getDropzoneProps,
   } = useToolForm();
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExtracting, setIsExtracting] = useState(false);
 
   const { jobMatcherMutation } = useAiMutations();
   const { mutate } = jobMatcherMutation;
@@ -59,7 +59,7 @@ const JobMatcherPage = () => {
     AI_QUERY_KEYS.jobMatches,
   );
 
-  const isBusy = isSubmitting || isPending;
+  const isBusy = isExtracting || isPending;
 
   const {
     register,
@@ -76,7 +76,6 @@ const JobMatcherPage = () => {
   function onManualSubmit(values: JobMatcherFormValues) {
     if (isBusy) return;
     setError("");
-    setIsSubmitting(true);
     clearResult();
 
     const skillsArray = values.skills
@@ -92,7 +91,6 @@ const JobMatcherPage = () => {
 
     mutate(payload, {
       onError: (err) => setError(extractErrorMessage(err)),
-      onSettled: () => setIsSubmitting(false),
     });
   }
 
@@ -101,24 +99,25 @@ const JobMatcherPage = () => {
     if (isBusy) return;
 
     setError("");
-    setIsSubmitting(true);
-    clearResult();
 
     if (!file) {
-      setIsSubmitting(false);
       return setError("Please upload your resume PDF.");
     }
 
+    setIsExtracting(true);
+
     try {
       const resumeText = await extractPdfText(file);
+      clearResult();
+      setIsExtracting(false);
+
       const payload: JobMatchPayload = { mode: "resume", resumeText };
 
       mutate(payload, {
         onError: (err) => setError(extractErrorMessage(err)),
-        onSettled: () => setIsSubmitting(false),
       });
     } catch (err) {
-      setIsSubmitting(false);
+      setIsExtracting(false);
       setError(extractErrorMessage(err));
     }
   }
