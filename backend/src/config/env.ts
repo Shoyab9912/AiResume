@@ -34,6 +34,8 @@ const envSchema = z.object({
   }, "CORS_ORIGIN must contain only the origin, without a path or trailing slash"),
 
   GOOGLE_API_KEY: z.string().min(1, "GOOGLE_API_KEY is required"),
+  
+  GROQ_API_KEY: z.string().min(1, "GROQ_API_KEY is required"),
 
   RAZORPAY_KEY_ID: z.string().min(1, "RAZORPAY_KEY_ID is required"),
 
