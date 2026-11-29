@@ -1,6 +1,6 @@
-import { downloadReport } from "../utils/html-report";
-import { prioBg, prioColor, scoreBar, scoreColor } from "../utils/ui";
-import { extractPdfText } from "../utils/file";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { useIsMutating } from "@tanstack/react-query";
 import {
   Briefcase,
   CheckCircle2,
@@ -8,6 +8,10 @@ import {
   Download,
   Target,
 } from "lucide-react";
+import { downloadReport } from "../utils/html-report";
+import { prioBg, prioColor, scoreBar, scoreColor } from "../utils/ui";
+import { extractPdfText } from "../utils/file";
+import { extractErrorMessage } from "../utils/error";
 import { ScoreRing } from "../ring";
 import { useToolForm } from "../hooks/useToolForm";
 import { useAiMutations, AI_QUERY_KEYS } from "../hooks/useAiMutations";
@@ -17,10 +21,6 @@ import { Dropzone } from "../components/ui/Dropzone";
 import { ErrorAlert } from "../components/ui/Feedback";
 import { AnalyzeSkeleton } from "../components/ui/AnalyzeSkeleton";
 import { Textarea } from "../components/ui/Textarea";
-import { useIsMutating } from "@tanstack/react-query";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { extractErrorMessage } from "../utils/error";
 
 interface AnalyzeFormValues {
   jobDescription: string;
@@ -38,30 +38,38 @@ const Analyze = () => {
     AI_QUERY_KEYS.resumeAnalysis,
   );
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExtracting, setIsExtracting] = useState(false);
 
-  const { register, handleSubmit } = useForm<AnalyzeFormValues>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<AnalyzeFormValues>({
     defaultValues: {
       jobDescription: "",
     },
   });
 
-  const isBusy = isSubmitting || isPending;
+  const isBusy = isExtracting || isPending;
 
   async function onSubmit(formData: AnalyzeFormValues) {
     if (isBusy) return;
-    setIsSubmitting(true);
+
     setError("");
-    clearResult();
 
     if (!file) {
-      setIsSubmitting(false);
-      return setError("Please upload your resume PDF.");
+      setError("Please upload your resume PDF.");
+      return;
     }
+
+    setIsExtracting(true);
 
     try {
       const resumeText = await extractPdfText(file);
       const cleanJd = formData.jobDescription.trim();
+
+      clearResult();
+      setIsExtracting(false);
 
       mutate(
         {
@@ -70,11 +78,10 @@ const Analyze = () => {
         },
         {
           onError: (err) => setError(extractErrorMessage(err)),
-          onSettled: () => setIsSubmitting(false),
         },
       );
     } catch (err) {
-      setIsSubmitting(false);
+      setIsExtracting(false);
       setError(extractErrorMessage(err));
     }
   }
@@ -94,7 +101,10 @@ const Analyze = () => {
           {!isBusy && (
             <div className="glass-card p-5 flex flex-col gap-2">
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs text-white/60 font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                <label
+                  htmlFor="job-description"
+                  className="text-xs text-white/60 font-semibold uppercase tracking-wider flex items-center gap-1.5"
+                >
                   <Briefcase size={14} className="text-indigo-400" />
                   Target Job Description
                 </label>
@@ -103,9 +113,16 @@ const Analyze = () => {
                 </span>
               </div>
               <Textarea
-                {...register("jobDescription", { maxLength: 5000 })}
+                id="job-description"
+                {...register("jobDescription", {
+                  maxLength: {
+                    value: 5000,
+                    message: "Job description must be 5,000 characters or fewer.",
+                  },
+                })}
                 rows={4}
                 placeholder="Paste the job description here to score your resume against specific role requirements and keywords (or leave blank for a general ATS audit)..."
+                error={errors.jobDescription?.message}
                 className="resize-none"
               />
             </div>
@@ -124,8 +141,6 @@ const Analyze = () => {
         </form>
 
         {isBusy && <AnalyzeSkeleton />}
-
-        
 
         {result && !isBusy && (
           <div className="glass-card p-6 flex items-start gap-6 flex-wrap animate-fade-in mt-2">
@@ -179,7 +194,7 @@ const Analyze = () => {
               </p>
               {result.strengths.map((s, i) => (
                 <div
-                  key={i}
+                  key={`${i}-${s.slice(0, 20)}`}
                   className="flex items-start gap-2 text-sm text-white/60"
                 >
                   <CheckCircle2
@@ -197,7 +212,7 @@ const Analyze = () => {
               </p>
               {result.suggestions.map((s, i) => (
                 <div
-                  key={i}
+                  key={`${i}-${s.category}`}
                   className={`p-4 rounded-xl border flex flex-col gap-2 transition-colors ${prioBg[s.priority]}`}
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -222,6 +237,7 @@ const Analyze = () => {
               ))}
 
               <button
+                type="button"
                 onClick={() => downloadReport(result)}
                 className="btn-primary mt-4 flex items-center justify-center gap-2 py-4 rounded-xl text-sm font-bold shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/40 transition-all cursor-pointer"
               >
