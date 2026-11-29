@@ -1,4 +1,4 @@
-import { env } from "./env.validation.js";
+import { env } from "./env.js";
 
 export const allowedOrigins = [
   env.CORS_ORIGIN,
