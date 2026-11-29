@@ -18,7 +18,7 @@ const instance = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET!,
 });
 
-const LEASE_MS = 30_000;
+const LEASE_MS = 60_000;
 const MAX_KEY_LENGTH = 36;
 
 const isDuplicateKeyError = (err: unknown): boolean =>
