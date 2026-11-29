@@ -18,9 +18,6 @@ import { ExperienceSection } from "../components/resume/ExperienceSection";
 import { EducationSection } from "../components/resume/EducationSection";
 import { ResumePreview } from "../components/resume/ResumePreview";
 import { ResumeSkeleton } from "../components/resume/ResumeSkeleton";
-
-
-
 import type { ResumeData, ResumeFormData, BuildResumePayload } from "../types";
 
 const buildResumeFormSchema = z.object({
@@ -48,7 +45,7 @@ const buildResumeFormSchema = z.object({
       startDate: z.string().trim().min(1, "Start date is required"),
       endDate: z.string().trim().min(1, "End date is required"),
       bulletsText: z.string().trim().min(5, "Add at least one achievement"),
-    })
+    }),
   ),
   education: z
     .array(
@@ -58,7 +55,7 @@ const buildResumeFormSchema = z.object({
         location: z.string().trim().min(1, "Location is required"),
         year: z.string().trim().min(1, "Year is required"),
         gpa: z.string().trim().optional(),
-      })
+      }),
     )
     .min(1, "Add at least one education entry"),
   projects: z.array(
@@ -66,7 +63,7 @@ const buildResumeFormSchema = z.object({
       name: z.string().trim().min(1, "Project name is required"),
       link: z.string().trim().optional(),
       bulletsText: z.string().trim().min(5, "Add project highlights"),
-    })
+    }),
   ),
 });
 
@@ -77,6 +74,7 @@ const splitComma = (val?: string) =>
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
 const splitLines = (val?: string) =>
   (val ?? "")
     .split("\n")
@@ -94,7 +92,8 @@ const BuildResume = () => {
     handleFileChange,
     getDropzoneProps,
   } = useToolForm();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [isExtracting, setIsExtracting] = useState(false);
 
   const { buildResumeMutation } = useAiMutations();
   const { mutate } = buildResumeMutation;
@@ -104,7 +103,7 @@ const BuildResume = () => {
     AI_QUERY_KEYS.builtResume,
   );
 
-  const isBusy = isSubmitting || isPending;
+  const isBusy = isExtracting || isPending;
 
   const methods = useForm<BuildResumeFormValues>({
     resolver: zodResolver(buildResumeFormSchema),
@@ -127,24 +126,26 @@ const BuildResume = () => {
   async function handleImproveSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isBusy) return;
+
     setError("");
-    setIsSubmitting(true);
-    clearResult();
 
     if (!file) {
-      setIsSubmitting(false);
       return setError("Please upload your existing resume PDF to improve.");
     }
 
+    setIsExtracting(true);
+
     try {
       const resumeText = await extractPdfText(file);
+      clearResult();
+      setIsExtracting(false);
+
       const payload: BuildResumePayload = { mode: "improve", resumeText };
       mutate(payload, {
         onError: (err) => setError(extractErrorMessage(err)),
-        onSettled: () => setIsSubmitting(false),
       });
     } catch (err) {
-      setIsSubmitting(false);
+      setIsExtracting(false);
       setError(extractErrorMessage(err));
     }
   }
@@ -152,7 +153,6 @@ const BuildResume = () => {
   function onManualSubmit(values: BuildResumeFormValues) {
     if (isBusy) return;
     setError("");
-    setIsSubmitting(true);
     clearResult();
 
     const formData: ResumeFormData = {
@@ -193,8 +193,7 @@ const BuildResume = () => {
       { mode: "manual", formData },
       {
         onError: (err) => setError(extractErrorMessage(err)),
-        onSettled: () => setIsSubmitting(false),
-      }
+      },
     );
   }
 
@@ -282,7 +281,7 @@ const BuildResume = () => {
           </FormProvider>
         )}
 
-       {isBusy && <ResumeSkeleton />}
+        {isBusy && <ResumeSkeleton />}
         {result && !isBusy && <ResumePreview result={result} />}
       </div>
     </div>
