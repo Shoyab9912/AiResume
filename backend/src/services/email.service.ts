@@ -1,5 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import {env} from "../config/env.validation.js"
+import {env} from "../config/env.js"
 
 let transporter: Transporter | undefined;
 

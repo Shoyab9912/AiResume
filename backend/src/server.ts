@@ -1,4 +1,4 @@
-import { env } from "./config/env.validation.js";
+import { env } from "./config/env.js";
 import mongoose from "mongoose";
 import app from "./app.js";
 import connect from "./config/db.js";
@@ -6,7 +6,7 @@ import redis from "./config/redis.js";
 import { emailWorker } from "./workers/email.worker.js";
 
 const PORT = Number(env.PORT);
-const SHUTDOWN_TIMEOUT_MS = 10_000;
+const SHUTDOWN_TIMEOUT_MS = 30_000;
 
 let shuttingDown = false;
 
