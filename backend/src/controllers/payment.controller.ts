@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { Response } from "express";
 import Razorpay from "razorpay";
 import { Payment, PaymentPlan, PaymentStatus } from "../models/payment.model.js";
@@ -18,7 +19,6 @@ const instance = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET!,
 });
 
-const LEASE_MS = 60_000;
 const MAX_KEY_LENGTH = 36;
 
 const isDuplicateKeyError = (err: unknown): boolean =>
@@ -87,7 +87,6 @@ export const checkout = asyncHandler(
     }
 
     const user = await User.findById(userId);
-  
     if (!user) {
       throw new NotFoundError("User not found");
     }
@@ -96,7 +95,7 @@ export const checkout = asyncHandler(
       throw new ConflictError("User already subscribed");
     }
 
-   
+    // Resume an existing unpaid Razorpay order for the same plan & amount
     const openPayment = await Payment.findOne({
       userId,
       plan: validatedPlan,
@@ -113,81 +112,53 @@ export const checkout = asyncHandler(
       });
     }
 
-   
-    const payment = await Payment.findOneAndUpdate(
-      { userId, idempotencyKey },
-      {
-        $setOnInsert: {
-          plan: validatedPlan,
-          amount,
-          currency: "INR",
-          status: PaymentStatus.INITIATING,
-          lockUntil: null,
-        },
-      },
-      { upsert: true, returnDocument: "after",runValidators:true },
-    ).catch(async (err: unknown) => {
-      if (isDuplicateKeyError(err)) {
-        return Payment.findOne({ userId, idempotencyKey });
-      }
-      throw err;
-    });
+    const attemptId = crypto.randomUUID();
+    let payment;
 
-    if (!payment) {
-      throw new ConflictError("Unable to initialize checkout request");
-    }
-
-    if (payment.plan !== validatedPlan || payment.amount !== amount) {
-      throw new ConflictError("Idempotency key reused with different payload");
-    }
-
-    if (payment.status === PaymentStatus.CAPTURED) {
-      throw new ConflictError("Payment already completed");
-    }
-
-    if (
-      payment.orderId &&
-      (payment.status === PaymentStatus.CREATED ||
-        payment.status === PaymentStatus.FAILED)
-    ) {
-      return sendCheckout(res, 200, {
-        orderId: payment.orderId,
-        amount: payment.amount,
-        currency: payment.currency,
-      });
-    }
-
-    
-    const now = new Date();
-    const leaseUntil = new Date(now.getTime() + LEASE_MS);
-
-    const leaseOwner = await Payment.findOneAndUpdate(
-      {
-        _id: payment._id,
+    // Atomic claim via unique index on { userId, idempotencyKey }
+    try {
+      payment = await Payment.create({
+        userId,
+        idempotencyKey,
+        plan: validatedPlan,
+        amount,
+        currency: "INR",
         status: PaymentStatus.INITIATING,
-        $or: [{ lockUntil: null }, { lockUntil: { $lt: now } }],
-      },
-      { $set: { lockUntil: leaseUntil } },
-      { returnDocument: "after",runValidators:true },
-    );
+        attemptId,
+      });
+    } catch (err: unknown) {
+      if (!isDuplicateKeyError(err)) throw err;
 
-    if (!leaseOwner) {
-      const latestPayment = await Payment.findById(payment._id).lean();
+      const existing = await Payment.findOne({ userId, idempotencyKey }).lean();
 
-      if (latestPayment?.status === PaymentStatus.CAPTURED) {
+      if (!existing) {
+        throw new ConflictError("Unable to initialize checkout request");
+      }
+
+      if (existing.plan !== validatedPlan || existing.amount !== amount) {
+        throw new ConflictError("Idempotency key reused with different payload");
+      }
+
+      if (existing.status === PaymentStatus.CAPTURED) {
         throw new ConflictError("Payment already completed");
       }
 
       if (
-        latestPayment?.orderId &&
-        (latestPayment.status === PaymentStatus.CREATED ||
-          latestPayment.status === PaymentStatus.FAILED)
+        existing.orderId &&
+        (existing.status === PaymentStatus.CREATED ||
+          existing.status === PaymentStatus.FAILED)
       ) {
         return sendCheckout(res, 200, {
-          orderId: latestPayment.orderId,
-          amount: latestPayment.amount,
-          currency: latestPayment.currency,
+          orderId: existing.orderId,
+          amount: existing.amount,
+          currency: existing.currency,
         });
+      }
+
+      if (existing.status === PaymentStatus.FAILED) {
+        throw new ConflictError(
+          "Previous checkout attempt failed. Please retry.",
+        );
       }
 
       throw new ConflictError("Checkout request already in progress");
@@ -204,21 +175,21 @@ export const checkout = asyncHandler(
         },
       });
 
-      
+      // Fence: only the attempt that still owns the claim can finalize it
       const updatedPayment = await Payment.findOneAndUpdate(
         {
           _id: payment._id,
+          attemptId,
           status: PaymentStatus.INITIATING,
-          lockUntil: leaseUntil,
         },
         {
           $set: { orderId: order.id, status: PaymentStatus.CREATED },
-          $unset: { lockUntil: 1 },
+          $unset: { attemptId: 1 },
         },
-        { returnDocument: "after",runValidators:true },
+        { returnDocument: "after", runValidators: true },
       );
 
-      if (!updatedPayment || !updatedPayment.orderId) {
+      if (!updatedPayment?.orderId) {
         throw new ConflictError(
           "Checkout state changed unexpectedly. Please retry.",
         );
@@ -230,9 +201,16 @@ export const checkout = asyncHandler(
         currency: updatedPayment.currency,
       });
     } catch (error) {
-       await Payment.updateOne(
-        { _id: payment._id, lockUntil: leaseUntil },
-        { $unset: { lockUntil: 1 } },
+      await Payment.updateOne(
+        {
+          _id: payment._id,
+          attemptId,
+          status: PaymentStatus.INITIATING,
+        },
+        {
+          $set: { status: PaymentStatus.FAILED },
+          $unset: { attemptId: 1 },
+        },
       );
 
       throw error;

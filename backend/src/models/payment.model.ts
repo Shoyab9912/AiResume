@@ -17,11 +17,11 @@ export interface IPayment extends Document {
   orderId: string | null;
   paymentId: string | null;
   idempotencyKey: string;
+  attemptId?: string;
   plan: PaymentPlan;
   amount: number;
   currency: string;
   status: PaymentStatus;
-  lockUntil?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,6 +45,9 @@ const paymentSchema = new Schema<IPayment>(
       type: String,
       required: true,
     },
+    attemptId: {
+      type: String,
+    },
     plan: {
       type: String,
       enum: Object.values(PaymentPlan),
@@ -65,22 +68,17 @@ const paymentSchema = new Schema<IPayment>(
       default: PaymentStatus.INITIATING,
       required: true,
     },
-    lockUntil: {
-      type: Date,
-      default: null,
-    },
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 paymentSchema.index({ userId: 1, idempotencyKey: 1 }, { unique: true });
 
-
 paymentSchema.index(
   { orderId: 1 },
-  { unique: true, partialFilterExpression: { orderId: { $type: "string" } } }
+  { unique: true, partialFilterExpression: { orderId: { $type: "string" } } },
 );
 
 export const Payment = mongoose.model<IPayment>("Payment", paymentSchema);
