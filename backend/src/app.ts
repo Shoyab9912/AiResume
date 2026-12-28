@@ -32,7 +32,7 @@ app.use(
   }),
 );
 
-
+app.set("trust proxy", 1);
 
 app.use(
   cors({
@@ -46,6 +46,12 @@ app.use(
       callback(new Error("Not allowed by CORS"));
     },
     credentials: true,
+    allowedHeaders: [
+      "Authorization",
+      "Content-Type",
+      "Idempotency-Key",
+      "X-CSRF-Token",
+    ],
   }),
 );
 app.use("/api/v1/webhooks", express.raw({ type: "application/json" }), webhookRoutes);
