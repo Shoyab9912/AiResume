@@ -1,5 +1,4 @@
 import jwt from "jsonwebtoken";
-import crypto from "node:crypto";
 import { env } from "../config/env.js";
 
 export function generateAccessToken(userId: string, email: string): string {
@@ -16,8 +15,4 @@ export function generateRefreshToken(userId: string): string {
     env.REFRESH_TOKEN_SECRET,
     { expiresIn: "7d" },
   );
-}
-
-export function createCsrfToken(): string {
-  return crypto.randomBytes(32).toString("hex");
 }

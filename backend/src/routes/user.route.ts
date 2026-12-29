@@ -18,7 +18,6 @@ import {
 } from "../validators/auth.validator.js";
 
 import { verifyJwt } from "../middlewares/auth.middleware.js";
-import { requireCsrf } from "../middlewares/csrf.middleware.js";
 import { validateOrigin } from "../middlewares/validateorigin.middleware.js";
 
 import {
@@ -61,7 +60,7 @@ router.post(
   loginUser
 );
 
-router.post("/logout", verifyJwt, requireCsrf, logoutUser);
+router.post("/logout", verifyJwt, logoutUser);
 router.get("/me", verifyJwt, getMe);
 
 export default router;

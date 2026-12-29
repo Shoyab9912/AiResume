@@ -50,7 +50,6 @@ app.use(
       "Authorization",
       "Content-Type",
       "Idempotency-Key",
-      "X-CSRF-Token",
     ],
   }),
 );
