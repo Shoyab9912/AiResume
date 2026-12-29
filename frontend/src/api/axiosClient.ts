@@ -4,38 +4,12 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
-export function getCookie(name: string): string {
-  const cookie = document.cookie
-    .split("; ")
-    .find((item) => item.startsWith(`${name}=`));
-
-  return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : "";
-}
-
-const apiBaseUrl = import.meta.env.VITE_API_URL;
-
-if (!apiBaseUrl) {
-  throw new Error("VITE_API_URL is missing");
-}
+const apiBaseUrl =
+  import.meta.env.VITE_API_URL || "http://localhost:4000/api/v1";
 
 export const api = axios.create({
-  baseURL: apiBaseUrl,
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:4000/api/v1",
   withCredentials: true,
-});
-
-api.interceptors.request.use((config) => {
-  const method = (config.method || "get").toUpperCase();
-
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrfToken = getCookie("csrf_token");
-
-    if (csrfToken) {
-      config.headers = config.headers || {};
-      config.headers["x-csrf-token"] = csrfToken;
-    }
-  }
-
-  return config;
 });
 
 interface QueueItem {
@@ -87,7 +61,7 @@ api.interceptors.response.use(
       originalRequest.url?.includes(path),
     );
 
-    if (isExemptRequest || !getCookie("csrf_token")) {
+    if (isExemptRequest) {
       return Promise.reject(error);
     }
 
@@ -110,7 +84,6 @@ api.interceptors.response.use(
         processQueue(null);
         return api(originalRequest);
       } catch (refreshError) {
-        document.cookie = "csrf_token=; Max-Age=0; path=/;";
         processQueue(refreshError);
         return Promise.reject(refreshError);
       } finally {
