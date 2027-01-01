@@ -3,7 +3,7 @@ import { handleRazorpayWebhook } from "../controllers/webhook.contoller.js";
 
 const router = Router();
 
-router.post("/", handleRazorpayWebhook);
+router.post("/razorpay", handleRazorpayWebhook);
 
 export default router;
 

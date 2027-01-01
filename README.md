@@ -1,6 +1,6 @@
 # AI Resume Platform
 
-AI Resume Platform is a full-stack application for analyzing resumes, matching candidates to roles, generating interview questions, and building or improving resumes. It combines PDF text extraction in the browser with structured AI responses, JWT/CSRF-based account security, MongoDB persistence, Redis-backed OTP delivery, and Razorpay subscription payments.
+AI Resume Platform is a full-stack application for analyzing resumes, matching candidates to roles, generating interview questions, and building or improving resumes. It combines PDF text extraction in the browser with structured AI responses, JWT-based account security, MongoDB persistence, Redis-backed OTP delivery, and Razorpay subscription payments.
 
 ## Core Features
 
@@ -14,7 +14,7 @@ AI Resume Platform is a full-stack application for analyzing resumes, matching c
 ### Accounts and Security
 - Register with email/password, verify the address through a Redis-expiring OTP, log in, log out, refresh sessions, and sign in with Google.
 - Use 15-minute access cookies/tokens and 7-day refresh cookies/tokens with refresh-token hashing stored in MongoDB.
-- Protect mutating requests with a double-submit CSRF token and enforce allowed origins.
+- Enforce allowed origins for authentication requests and use same-origin API proxying for browser requests.
 - Apply general and authentication rate limits; OTP resends are limited by email and failed OTP attempts are locked in Redis.
 
 ### Usage and Payments
@@ -36,8 +36,8 @@ AI Resume Platform is a full-stack application for analyzing resumes, matching c
 flowchart LR
     U[Browser] -->|React SPA| F[Frontend: React 19 + Vite]
     F -->|PDF extraction and PDF export| L[Browser PDF.js / jsPDF]
-    F -->|HTTP + credentials + CSRF header| E[Express API]
-    E -->|JWT verification| A[Auth / OTP / CSRF middleware]
+    F -->|Same-origin HTTP + credentials| E[Express API]
+    E -->|JWT verification| A[Auth / OTP middleware]
     A --> M[(MongoDB)]
     E --> M
     E -->|BullMQ jobs| R[(Redis)]
@@ -50,7 +50,7 @@ flowchart LR
 ```
 
 ### Engineering Highlights
-- **Authentication:** Access and refresh JWTs are issued in HTTP-only cookies. A readable CSRF cookie supplies the `x-csrf-token` header for mutating API calls. Refresh tokens are stored as hashes rather than raw tokens.
+- **Authentication:** Access and refresh JWTs are issued in HTTP-only, `SameSite=Lax` cookies. Refresh tokens are stored as hashes rather than raw tokens.
 - **AI response contract:** Gemini and Groq are prompted for JSON, then responses are parsed and checked against Zod schemas before reaching the client.
 - **AI provider fallback:** Gemini uses a 22-second timeout and Gemini 3.6 Flash is the primary model. Groq OpenAI-compatible GPT OSS 20B is used for overloaded, timed-out, or rate-limited Gemini calls, with a 15-second completion timeout.
 - **Quota accounting:** Free usage is reserved atomically with `findOneAndUpdate` and refunded when a successful AI operation is not completed. Pro users bypass the free quota while their subscription date is active.
@@ -97,7 +97,7 @@ AiResume/
 │   ├── src/
 │   │   ├── config/          # Environment, database, Redis, CORS, plans, AI prompts
 │   │   ├── controllers/     # Auth, AI, payment, webhook, and user handlers
-│   │   ├── middlewares/     # JWT, CSRF, origin, validation, rate-limit, errors
+│   │   ├── middlewares/     # JWT, origin, validation, rate-limit, errors
 │   │   ├── models/          # Mongoose user, payment, and webhook schemas
 │   │   ├── queues/          # BullMQ email queue
 │   │   ├── routes/          # Express route groups
@@ -148,14 +148,14 @@ AiResume/
 | `POST /api/v1/users/verify-otp` | Origin/rate-limit validation | Verify OTP and establish session cookies |
 | `POST /api/v1/users/resend-otp` | Origin/rate-limit validation | Resend an OTP when an account is unverified |
 | `POST /api/v1/users/login` | Origin/rate-limit validation | Email/password login |
-| `POST /api/v1/users/logout` | JWT + CSRF | Log out and revoke the stored refresh token |
+| `POST /api/v1/users/logout` | JWT | Log out and revoke the stored refresh token |
 | `GET /api/v1/users/me` | JWT | Return the authenticated user |
 | `POST /api/v1/auth/google` | Origin validation | Verify a Google ID credential and create/login a user |
 | `POST /api/v1/auth/refresh-token` | Refresh cookie + origin | Rotate refresh and access tokens |
-| `POST /api/v1/ai/analyze` | JWT + CSRF | Analyze resume text and optional job description |
-| `POST /api/v1/ai/job-matcher` | JWT + CSRF | Match resume/manual candidate data to roles |
-| `POST /api/v1/ai/interview` | JWT + CSRF | Generate technical or HR interview questions |
-| `POST /api/v1/ai/build-resume` | JWT + CSRF | Build or improve structured resume data |
+| `POST /api/v1/ai/analyze` | JWT | Analyze resume text and optional job description |
+| `POST /api/v1/ai/job-matcher` | JWT | Match resume/manual candidate data to roles |
+| `POST /api/v1/ai/interview` | JWT | Generate technical or HR interview questions |
+| `POST /api/v1/ai/build-resume` | JWT | Build or improve structured resume data |
 | `POST /api/v1/payment/checkout` | JWT | Create or return a Razorpay order |
 | `POST /api/v1/webhooks` | Razorpay signature | Process payment captured/failed events |
 
@@ -188,9 +188,9 @@ Create separate backend and frontend environment files. The backend schema rejec
 | Variable | Required | Description | Example |
 |---|---:|---|---|
 | `VITE_GOOGLE_CLIENT_ID` | Yes | Google OAuth Web client ID used by Google OAuth Provider | `123456789-example.apps.googleusercontent.com` |
-| `VITE_API_URL` | Yes | Base URL for backend API v1 routes | `http://localhost:4000/api/v1` |
+| `VITE_API_URL` | No | Base URL for backend API v1 routes; defaults to `http://localhost:4000/api/v1` | `http://localhost:4000/api/v1` |
 
-For the Vite preview server, set `CORS_ORIGIN=http://localhost:4173`. For the Vite development server, the backend also allows `http://localhost:5173`.
+For Vercel, set `VITE_API_URL=/api/v1` so API calls use the same-origin rewrite in `frontend/vercel.json`. For the Vite preview server, set `CORS_ORIGIN=http://localhost:4173`. For the Vite development server, the backend also allows `http://localhost:5173`.
 
 ## Getting Started (Local Development)
 

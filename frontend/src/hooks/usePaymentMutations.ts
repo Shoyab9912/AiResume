@@ -101,7 +101,7 @@ export const usePaymentMutations = () => {
 
     try {
       const order = await checkoutMutation.mutateAsync(payload);
-
+      
       const razorpay = new window.Razorpay({
         key: order.key,
         amount: order.amount,
